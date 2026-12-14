@@ -82,6 +82,9 @@ type Reconciliation = {
   verifiedCodes: number | null;
   csvCodes: number | null;
   warehouseCodes: number | null;
+  reportingCodes?: number | null;
+  reportingObservedAt?: string | null;
+  reportingCheckedAt?: string | null;
   workerState: string;
   lastCheckedAt: string | null;
   lastSuccessAt: string | null;
@@ -191,6 +194,13 @@ export default function InventoryReconciliation({revision, read}: Props) {
           {data.sourceCount != null && <dd>{data.sourceCount} source records</dd>}
         </div>
         <div>
+          <dt>Cubby reporting combinations</dt>
+          {data.reportingCheckedAt ? <>
+            <dd>Last verified <Time value={data.reportingCheckedAt}/></dd>
+            <dd>Reporting snapshot <Time value={data.reportingObservedAt ?? null}/></dd>
+          </> : <dd>Awaiting first verification</dd>}
+        </div>
+        <div>
           <dt>Official CSV reconciliation</dt>
           {data.latestCsvReconciledAt ? <>
             <dd>Last reconciled <Time value={data.latestCsvReconciledAt}/></dd>
@@ -211,11 +221,11 @@ export default function InventoryReconciliation({revision, read}: Props) {
         <p>
           {data.purposeUnverified != null && <>{data.purposeUnverified} active Cubby assignments lack verified purpose. </>}
           {data.verifiedCodes != null && <>{data.verifiedCodes} of {data.inventory} combinations have matching current evidence
-            {data.csvCodes != null && data.warehouseCodes != null && ` (${data.csvCodes} via CSV, ${data.warehouseCodes} via BigQuery)`}. </>}
+            {data.csvCodes != null && data.warehouseCodes != null && ` (${data.csvCodes} via CSV, ${data.warehouseCodes} via BigQuery${data.reportingCodes == null ? "" : `, ${data.reportingCodes} via Cubby reporting`})`}. </>}
           {data.missingCodes > 0 && <>{data.missingCodes} {data.missingCodes === 1 ? "lock has" : "locks have"} no stored combination.</>}
         </p>
         {data.capabilities?.explicitPurpose === false && <p>BigQuery does not supply the exact Combo Locks purpose. Use a fresh facility export for supported labels.</p>}
-        {data.capabilities?.combinations === false && <p>BigQuery does not supply combination values. Use official CSV evidence for code comparison.</p>}
+        {data.capabilities?.combinations === false && <p>BigQuery does not supply combination values. Combination checks use Cubby reporting snapshots or official facility exports.</p>}
         <p>Cutover requires explicit owner approval.</p>
       </div>
 
