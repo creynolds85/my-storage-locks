@@ -58,3 +58,33 @@ test('overlock installation respects the current Cubby exemption and recovery re
  assert.equal((await inspect(operationalClient({payment:'PENDING'}),previous)).facts.releaseAccessReady,false);
  await assert.rejects(inspect(operationalClient({exemptions:[{...optedOut,facilityId:'wrong'}]}),previous),/exemptions_unverified/);
 });
+
+test('move-out detection requires actual departure and a free, rentable, unreserved unit',async()=>{
+ const base=operationalClient();
+ const read=async (leasePatch, unitPatch)=>fetchLeaseFacts({async search(path){
+  const result=await base.search(path);
+  if(path==='leases/search')Object.assign(result.leases[0],leasePatch);
+  if(path==='units/search')Object.assign(result.units[0],unitPatch);
+  return result;
+ }},ref,{now,contractVerified:true});
+ const free={leaseId:null,free:true,reserved:false,rentability:{rentable:true}};
+ assert.equal((await read({moveOutDate:'2026-11-05'},free)).facts.completedMoveOut,true);
+ for(const [lease,unit] of [
+  [{scheduledMoveOut:{moveOutDate:'2026-11-05'}},free],
+  [{moveOutDate:'2026-11-06'},free],
+  [{moveOutDate:'2026-11-01'},free],
+  [{moveOutDate:'2026-11-05'},{...free,reserved:true}],
+  [{moveOutDate:'2026-11-05'},{...free,leaseId:'lease_relet'}],
+  [{moveOutDate:'2026-11-05'},{...free,rentability:{rentable:false}}]
+ ])assert.equal((await read(lease,unit)).facts.completedMoveOut,false);
+});
+test('a move-in signal cannot make a reserved unit eligible for disclosure or recovery',async()=>{
+ const base=operationalClient();
+ const record=await fetchLeaseFacts({async search(path){
+  const result=await base.search(path);
+  if(path==='units/search')result.units[0].reserved=true;
+  return result;
+ }},ref,{now,contractVerified:true,eventType:'move_in'});
+ assert.equal(record.facts.rentalCompleted,false);
+ assert.equal(record.kind,null);
+});
