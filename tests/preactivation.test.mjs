@@ -55,7 +55,7 @@ test('waived balance with unsuccessful payment remains blocked despite cleared o
 });
 test('delinquency exemption never overrides outstanding balance or unpaid source flag',async()=>{
  const f=fixture();f.data['leases/search'].leases[0].paid=false;f.data['ledgers/search'].ledgers[0].balances.totalDue=100;
- f.data['delinquency-exemptions/search'].delinquencyExemptions=[{leaseId:f.reference.leaseId,pauseOverlock:true}];
+ f.data['delinquency-exemptions/search'].delinquencyExemptions=[{leaseId:f.reference.leaseId,facilityId:f.reference.facilityId,customerId:f.reference.customerId,pauseOverlock:true}];
  const r=await fetchLeaseFacts(f.client,f.reference,{previous:{facts:{active:true,overlockNeeded:true,blockedEpisode:'exemption-fixture'}},contractVerified:true});
  assert.equal(r.facts.paymentClear,false);assert.equal(r.facts.restrictionsClear,false);assert.equal(r.facts.releaseAccessReady,false);
 });
