@@ -4,17 +4,19 @@ import {useEffect, useState} from "react";
 import {RefreshCw} from "lucide-react";
 import {statuses} from "@/lib/csv.mjs";
 
-const differenceReasons = [
-  "retained_in_msl", "absent_from_cubby", "absent_from_msl", "serial_identity_conflict",
+const mslOnlyReasons = ["retained_in_msl", "absent_from_cubby"];
+const conflictReasons = [
+  "serial_identity_conflict",
   "status_assignment_conflict", "source_version_conflict", "binding_mismatch",
   "classification_mismatch", "combination_conflict",
 ];
+const differenceReasons = [...mslOnlyReasons, "absent_from_msl", ...conflictReasons];
 const filters = [
   {value: "all", label: "All review records"},
   {value: "unclassified", label: "Unclassified"},
-  {value: "source", label: "Absent from BigQuery", reasons: ["absent_from_cubby", "retained_in_msl"]},
+  {value: "source", label: "MSL only", reasons: mslOnlyReasons},
   {value: "msl", label: "Absent from MSL", reasons: ["absent_from_msl"]},
-  {value: "conflict", label: "Conflicts", reasons: differenceReasons.slice(3)},
+  {value: "conflict", label: "Conflicts", reasons: conflictReasons},
   {value: "retained", label: "Retained pending review", reasons: ["retained_in_msl"]},
   {value: "code", label: "No stored combination", reasons: ["combination_missing"]},
   {value: "evidence", label: "Evidence gaps", reasons: [
@@ -155,6 +157,9 @@ export default function InventoryReconciliation({revision, read}: Props) {
     (!facility || item.facility === facility || item.sourceFacility === facility) &&
     (!needle || [item.serial, item.sourceId, item.unit, item.sourceUnit].some(value => value?.toLowerCase().includes(needle)))
   ) ?? [];
+  const countFindings = (reasons: string[]) => data?.sourceComplete
+    ? data.items.filter(item => item.reasons.some(reason => reasons.includes(reason))).length
+    : "—";
   const unresolved = data && (!data.sourceComplete || !data.sourceFresh || data.workerState !== "operational" ||
     data.items.length > 0 || data.verifiedCodes !== data.inventory || !data.latestCsvReconciledAt);
 
@@ -173,12 +178,13 @@ export default function InventoryReconciliation({revision, read}: Props) {
     {data && <>
       <dl className="reconciliation-metrics">
         <div><dt>Total MSL inventory</dt><dd>{data.inventory}</dd></div>
-        <div><dt>Matched inventory fields</dt><dd>{data.matched ?? "—"}</dd></div>
-        <div><dt>Unmatched or conflicting</dt><dd>{data.differences ?? "—"}</dd></div>
+        <div><dt>Matched placements</dt><dd>{data.matched ?? "—"}</dd></div>
+        <div><dt>MSL only</dt><dd>{countFindings(mslOnlyReasons)}</dd></div>
+        <div><dt>Cubby only</dt><dd>{countFindings(["absent_from_msl"])}</dd></div>
+        <div><dt>Conflicts in snapshot</dt><dd>{countFindings(conflictReasons)}</dd></div>
         <div><dt>Unclassified</dt><dd>{data.unclassified}</dd></div>
-        <div><dt>Retained pending review</dt><dd>{data.retained ?? "—"}</dd></div>
       </dl>
-      <p className="reconciliation-note">Matched inventory fields use the latest complete BigQuery snapshot. Purpose and combination verification are tracked separately.</p>
+      <p className="reconciliation-note">Placements compare the lock, facility, unit and assignment with the latest complete BigQuery snapshot. An unclassified lock can have a verified placement.</p>
 
       <dl className="reconciliation-sync" aria-label="Cubby synchronization">
         <div>
@@ -192,6 +198,7 @@ export default function InventoryReconciliation({revision, read}: Props) {
           <dd>Source watermark <Time value={data.sourceSnapshotAt}/></dd>
           <dd>Last full sync <Time value={data.lastFullSyncAt}/></dd>
           {data.sourceCount != null && <dd>{data.sourceCount} source records</dd>}
+          {data.sourceComplete && !data.sourceFresh && <dd>Awaiting a fresh snapshot before confirming differences.</dd>}
         </div>
         <div>
           <dt>Cubby reporting combinations</dt>

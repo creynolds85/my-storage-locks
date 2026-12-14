@@ -79,7 +79,7 @@ if(!process.env.WALK_DOM_MODULE){test('account invitation UI checks',{skip:'Set 
   const f=await mount();
   const panel=document.querySelector('section.reconciliation');
   assert.ok(panel);
-  assert.deepEqual([...panel.querySelectorAll('.reconciliation-metrics dd')].map(node=>node.textContent),['2','1','1','1','1']);
+  assert.deepEqual([...panel.querySelectorAll('.reconciliation-metrics dd')].map(node=>node.textContent),['2','1','1','0','0','1']);
   assert.match(panel.textContent,/Transition readiness · Review required/);
   assert.match(panel.textContent,/Latest recorded export evidence/);
   assert.ok(panel.querySelector('time[datetime="'+workerTime+'"]'));
